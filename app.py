@@ -107,6 +107,11 @@ FIELDS = ['company_name', 'company_description', 'job_title', 'salary_min', 'sal
 REQUIRED = ['company_name', 'job_title', 'salary_min', 'salary_max', 'date_applied']
 
 
+def bad_salaries(data):
+    # salaries must be whole numbers, otherwise the stats service can't average them
+    return [field for field in ('salary_min', 'salary_max') if field in data and not str(data[field]).isdigit()]
+
+
 @app.route('/api/applications', methods=['GET'])
 def api_list_applications():
     last_id = int(r.get('next_id') or 0)
@@ -124,6 +129,8 @@ def api_create_application():
     missing = [field for field in REQUIRED if not data.get(field)]
     if missing:
         return {'error': f'missing fields: {", ".join(missing)}'}, 400
+    if bad_salaries(data):
+        return {'error': f'must be whole numbers: {", ".join(bad_salaries(data))}'}, 400
 
     application_id = r.incr('next_id')
     application = {field: str(data.get(field, '')) for field in FIELDS}
@@ -149,6 +156,8 @@ def api_update_application(application_id):
     data = request.get_json(silent=True) or {}
     if 'status' in data and data['status'] not in STATUSES:
         return {'error': f'status must be one of: {", ".join(STATUSES)}'}, 400
+    if bad_salaries(data):
+        return {'error': f'must be whole numbers: {", ".join(bad_salaries(data))}'}, 400
 
     updates = {field: str(data[field]) for field in FIELDS + ['status'] if field in data}
     if updates:

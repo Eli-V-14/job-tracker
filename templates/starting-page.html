@@ -6,199 +6,734 @@
     <title>Job Tracker</title>
     <style>
         :root {
-            --bg: #f5f6f8;
+            --bg: #f6f7fb;
+            --panel: #eef0f7;
             --card: #ffffff;
-            --text: #1f2933;
-            --muted: #6b7280;
-            --border: #e5e7eb;
-            --accent: #2563eb;
+            --text: #1e1b3a;
+            --muted: #6b6f85;
+            --border: #e1e3ee;
+            --accent: #4f46e5;
+            --accent-soft: #eef2ff;
             --danger: #dc2626;
+            --applied: #3b82f6;
+            --interviewing: #f59e0b;
+            --offer: #10b981;
+            --rejected: #ef4444;
         }
         * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
         body {
             margin: 0;
-            padding: 32px 16px;
             background: var(--bg);
             color: var(--text);
             font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
         }
-        .container { max-width: 1100px; margin: 0 auto; }
-        h1 { margin: 0 0 4px; }
-        .subtitle { color: var(--muted); margin: 0 0 24px; }
-        .card {
+        .layout { display: flex; min-height: 100vh; }
+
+        /* left sidebar with the two tabs */
+        .sidebar {
+            width: 190px;
+            flex-shrink: 0;
+            background: #1e1b3a;
+            color: #fff;
+            padding: 22px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .brand { font-weight: 800; font-size: 1.15rem; padding: 0 10px 18px; }
+        .tab {
+            display: block;
+            color: #c7c9e0;
+            text-decoration: none;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+        .tab:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+        .tab.active { background: var(--accent); color: #fff; }
+        .pod { margin-top: auto; padding: 0 10px; font-size: 0.75rem; color: #9a9cb8; word-break: break-all; }
+
+        main { flex: 1; min-width: 0; padding: 26px; }
+        .header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+        h1 { margin: 0; font-size: 1.6rem; }
+
+        /* board */
+        .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+        .filters input { flex: 1 1 240px; }
+        .filters select { width: auto; }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(230px, 1fr));
+            gap: 16px;
+            overflow-x: auto;
+            padding-bottom: 8px;
+        }
+        .column {
+            background: var(--panel);
+            border-radius: 12px;
+            border-top: 4px solid var(--muted);
+            padding: 12px 6px 6px 12px;
+            min-height: 320px;
+            display: flex;
+            flex-direction: column;
+            transition: background 0.15s;
+        }
+        .cards { flex: 1; padding-right: 6px; }
+
+        /* on the board, the page stays still and each column scrolls on its own */
+        .page-board .layout { height: 100vh; }
+        .page-board main { display: flex; flex-direction: column; overflow: hidden; }
+        .page-board .board { flex: 1; min-height: 0; }
+        .page-board .column { min-height: 0; }
+        .page-board .cards { overflow-y: auto; min-height: 0; }
+        .column.applied { border-top-color: var(--applied); }
+        .column.interviewing { border-top-color: var(--interviewing); }
+        .column.offer { border-top-color: var(--offer); }
+        .column.rejected { border-top-color: var(--rejected); }
+        .column.drag-over { background: var(--accent-soft); outline: 2px dashed var(--accent); }
+        .column-title { font-size: 1rem; font-weight: 700; text-transform: capitalize; margin: 2px 0 12px; }
+        .column-title .count {
+            background: var(--card);
+            color: var(--muted);
+            font-size: 0.8rem;
+            padding: 1px 8px;
+            border-radius: 999px;
+            margin-left: 4px;
+        }
+
+        .job {
             background: var(--card);
             border: 1px solid var(--border);
             border-radius: 10px;
-            padding: 20px;
-            margin-bottom: 20px;
+            padding: 12px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            box-shadow: 0 1px 3px rgba(30, 27, 58, 0.06);
         }
-        h2 { font-size: 1.1rem; margin: 0 0 14px; }
+        .job:hover { box-shadow: 0 4px 12px rgba(30, 27, 58, 0.12); border-color: var(--accent); }
+        .job.dragging { opacity: 0.5; }
+        .job-title { font-weight: 700; }
+        .company { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+        .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .chip { font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 6px; }
+        .chip.location { background: #f1f2f6; color: var(--text); }
+        .chip.salary { background: var(--accent-soft); color: var(--accent); }
+        .chip.date { background: #fef3e2; color: #92400e; }
+        .chip.interview { background: #fee2e2; color: #991b1b; }
+        .form-grid label.check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--text); font-weight: 500; }
+        .form-grid label.check input { width: auto; }
+        .check-hint { color: var(--muted); font-size: 0.8rem; margin: -6px 0 0 26px; }
+        .empty { color: var(--muted); font-size: 0.85rem; text-align: center; padding: 24px 0; }
 
-        /* add form */
-        .form-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 10px;
-        }
-        input, select, button {
+        input, textarea, button {
             font: inherit;
             padding: 8px 10px;
             border: 1px solid var(--border);
-            border-radius: 6px;
-        }
-        button { cursor: pointer; background: var(--card); }
-        .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-        .danger { color: var(--danger); }
-
-        /* status summary */
-        .summary { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
-        .stat {
-            flex: 1 1 120px;
+            border-radius: 8px;
             background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 12px 16px;
-            text-decoration: none;
             color: var(--text);
         }
-        .stat.active { outline: 2px solid var(--accent); }
-        .stat .number { font-size: 1.6rem; font-weight: 700; }
-        .stat .label { color: var(--muted); text-transform: capitalize; }
+        textarea { resize: vertical; min-height: 80px; }
+        button { cursor: pointer; }
+        .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+        .danger { color: var(--danger); border-color: #fecaca; }
 
-        /* table */
-        .table-wrap { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-        th { color: var(--muted); font-size: 0.85rem; text-transform: uppercase; }
-        .description { color: var(--muted); font-size: 0.9rem; }
-        .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-        .actions form { display: flex; gap: 6px; margin: 0; }
-        .empty { color: var(--muted); text-align: center; padding: 24px; }
+        /* popups */
+        dialog {
+            border: none;
+            outline: none;
+            border-radius: 14px;
+            padding: 28px;
+            width: 480px;
+            max-width: calc(100vw - 32px);
+            box-shadow: 0 20px 50px rgba(30, 27, 58, 0.25);
+        }
+        dialog::backdrop { background: rgba(30, 27, 58, 0.4); }
+        dialog h2 { margin: 0 0 18px; font-size: 1.25rem; }
+        .form-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+        .form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+        .form-grid input, .form-grid textarea { width: 100%; min-width: 0; padding: 10px 12px; }
+        .form-grid label { display: grid; gap: 4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+        .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+        .dialog-actions form { margin: 0; margin-right: auto; }
 
+        /* job overview popup */
+        .overview-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+        .overview-head h2 { margin: 0; }
+        .close { border: none; background: none; font-size: 1.4rem; line-height: 1; color: var(--muted); padding: 0 4px; }
+        .details { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 20px 0; }
+        .details .label { color: var(--muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+        .details .value { margin-top: 2px; font-weight: 600; }
+        .section-title { color: var(--muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; margin: 0 0 6px; }
+        .about { margin: 0 0 20px; line-height: 1.5; white-space: pre-wrap; }
+        .about.none { color: var(--muted); font-style: italic; }
         .badge {
             display: inline-block;
-            padding: 3px 10px;
+            padding: 2px 10px;
             border-radius: 999px;
             font-size: 0.85rem;
-            font-weight: 600;
             text-transform: capitalize;
+            color: #fff;
         }
-        .badge.applied { background: #dbeafe; color: #1e40af; }
-        .badge.interviewing { background: #fef3c7; color: #92400e; }
-        .badge.offer { background: #dcfce7; color: #166534; }
-        .badge.rejected { background: #fee2e2; color: #991b1b; }
+        .badge.applied { background: var(--applied); }
+        .badge.interviewing { background: var(--interviewing); }
+        .badge.offer { background: var(--offer); }
+        .badge.rejected { background: var(--rejected); }
 
-        /* stats dashboard (data comes from the stats microservice) */
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 10px;
+        /* stats page */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+        .stat-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
         }
-        .stats-grid .number { font-size: 1.4rem; font-weight: 700; }
-        .stats-grid .label { color: var(--muted); font-size: 0.9rem; }
-        .unavailable { color: var(--muted); font-style: italic; margin: 0; }
-        .service-tag { color: var(--muted); font-size: 0.8rem; font-weight: 400; }
+        .stat-card .label { color: var(--muted); font-size: 0.9rem; }
+        .stat-card .number { font-size: 2rem; font-weight: 800; margin-top: 6px; }
+        .bar { height: 8px; background: var(--panel); border-radius: 999px; margin-top: 12px; overflow: hidden; }
+        .bar span { display: block; height: 100%; background: var(--accent); }
+        .chart-card { margin-top: 16px; }
+        .note { color: var(--muted); font-size: 0.85rem; margin-top: 18px; }
+        .unavailable {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            color: var(--muted);
+        }
 
-        footer { color: var(--muted); font-size: 0.85rem; text-align: center; }
+        /* import / export page */
+        select {
+            font: inherit;
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--card);
+            color: var(--text);
+            width: 100%;
+        }
+        .button {
+            display: inline-block;
+            text-decoration: none;
+            font-weight: 600;
+            padding: 8px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            background: var(--card);
+        }
+        .button.primary { color: #fff; background: var(--accent); border-color: var(--accent); }
+        .io-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+        .panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 22px;
+        }
+        .panel h2 { margin: 0 0 8px; font-size: 1.15rem; }
+        .panel h3 { margin: 22px 0 10px; font-size: 1rem; }
+        .muted { color: var(--muted); line-height: 1.5; }
+        .steps { padding-left: 20px; font-size: 0.9rem; }
+        .upload { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+        .mapping { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+        .mapping label { display: grid; gap: 4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+        .preview { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 18px; }
+        .preview table { border-collapse: collapse; font-size: 0.8rem; white-space: nowrap; }
+        .preview th, .preview td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+        .preview th { background: var(--panel); }
+        .danger-zone { margin-top: 16px; border-color: #fecaca; }
+        .danger-zone a { color: var(--accent); }
+        .alert { border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
+        .alert.error { background: #fef2f2; color: #991b1b; }
+        .alert.success { background: #ecfdf5; color: #065f46; }
+        .alert a { color: inherit; font-weight: 700; }
+
+        @media (max-width: 760px) {
+            .layout { flex-direction: column; }
+            .sidebar { width: auto; flex-direction: row; align-items: center; flex-wrap: wrap; }
+            .brand { padding: 0 10px; }
+            .pod { display: none; }
+            main { padding: 16px; }
+            .details { grid-template-columns: 1fr; }
+            /* phones: normal page scrolling */
+            .page-board .layout { height: auto; }
+            .page-board main { overflow: visible; }
+            .page-board .cards { overflow: visible; }
+        }
     </style>
 </head>
-<body>
-<div class="container">
-    <h1>Job Tracker</h1>
-    <p class="subtitle">Log your job applications and track where each one stands.</p>
+<body class="page-{{ page }}">
+<div class="layout">
+    <nav class="sidebar">
+        <div class="brand">Job Tracker</div>
+        <a class="tab {% if page == 'board' %}active{% endif %}" href="/">Job Tracker</a>
+        <a class="tab {% if page == 'stats' %}active{% endif %}" href="/stats">Stats</a>
+        <a class="tab {% if page == 'import' %}active{% endif %}" href="/import">Import / Export</a>
+        <div class="pod">Served by pod<br><strong>{{ pod }}</strong></div>
+    </nav>
 
-    <div class="summary">
-        <a class="stat {% if not selected %}active{% endif %}" href="/">
-            <div class="number">{{ counts.values() | sum }}</div>
-            <div class="label">All</div>
-        </a>
-        {% for status in statuses %}
-        <a class="stat {% if selected == status %}active{% endif %}" href="/?status={{ status }}">
-            <div class="number">{{ counts[status] }}</div>
-            <div class="label">{{ status }}</div>
-        </a>
-        {% endfor %}
-    </div>
+    <main>
+        {% if page == 'board' %}
+        <div class="header">
+            <h1>My Applications</h1>
+            <button class="primary" onclick="document.getElementById('add-dialog').showModal()">+ Add Job</button>
+        </div>
 
-    <div class="card">
-        <h2>Job Search Stats <span class="service-tag">from the stats service</span></h2>
+        <!-- filters run in the browser: nothing is reloaded, and they're remembered for next time -->
+        <div class="filters">
+            <input type="search" id="filter-search" placeholder="Search company, title, or location">
+            <select id="filter-date" aria-label="Date applied">
+                <option value="">Applied: any time</option>
+                <option value="7">Applied: past 7 days</option>
+                <option value="30">Applied: past 30 days</option>
+                <option value="90">Applied: past 90 days</option>
+                <option value="older90">Applied: over 90 days ago</option>
+            </select>
+            <select id="filter-sort" aria-label="Sort">
+                <option value="newest">Sort: newest applied</option>
+                <option value="oldest">Sort: oldest applied</option>
+                <option value="company">Sort: company A&ndash;Z</option>
+                <option value="salary">Sort: highest salary</option>
+            </select>
+            <button type="button" id="filter-clear">Clear filters</button>
+        </div>
+
+        <div class="board">
+            {% for status in statuses %}
+            <section class="column {{ status }}" data-status="{{ status }}">
+                <h2 class="column-title">{{ status }}<span class="count">{{ counts[status] }}</span></h2>
+                <div class="cards">
+                    {% for application_id, application in apps.items() if application.status == status %}
+                    <div class="job" draggable="true" data-id="{{ application_id }}">
+                        <div class="job-title">{{ application.job_title }}</div>
+                        <div class="company">{{ application.company_name }}</div>
+                        <div class="chips">
+                            <span class="chip interview" {% if not (status == 'rejected' and application.interviewed == '1') %}hidden{% endif %}>After interview</span>
+                            {% if application.location %}<span class="chip location">{{ application.location }}</span>{% endif %}
+                            {% if application.salary_min or application.salary_max %}<span class="chip salary">${{ "{:,}".format(application.salary_min | int) }} &ndash; ${{ "{:,}".format(application.salary_max | int) }}</span>{% endif %}
+                            {% if application.date_applied %}<span class="chip date">Applied {{ application.date_applied }}</span>{% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                    <div class="empty">Drag a job here</div>
+                </div>
+            </section>
+            {% endfor %}
+        </div>
+
+        <!-- suggestions from values already saved -->
+        <datalist id="job-title-list">{% for v in job_titles %}<option value="{{ v }}">{% endfor %}</datalist>
+        <datalist id="company-list">{% for v in companies %}<option value="{{ v }}">{% endfor %}</datalist>
+        <datalist id="location-list">{% for v in locations %}<option value="{{ v }}">{% endfor %}</datalist>
+
+        <!-- Add Job popup -->
+        <dialog id="add-dialog">
+            <h2>Add Job</h2>
+            <form method="post" action="/applications" class="form-grid" autocomplete="off">
+                <input name="job_title" placeholder="Job Title" list="job-title-list" required>
+                <input name="company_name" placeholder="Company Name" list="company-list" required>
+                <input name="location" placeholder="Location (e.g. Remote, Chicago, IL)" list="location-list" required>
+                <div class="form-row">
+                    <input name="salary_min" type="number" min="0" placeholder="Min Salary" required>
+                    <input name="salary_max" type="number" min="0" placeholder="Max Salary" required>
+                </div>
+                <label>Date applied
+                    <input name="date_applied" type="date" required>
+                </label>
+                <textarea name="company_description" placeholder="About the company (optional)"></textarea>
+                <div class="dialog-actions">
+                    <button type="button" onclick="document.getElementById('add-dialog').close()">Cancel</button>
+                    <button type="submit" class="primary">Add Job</button>
+                </div>
+            </form>
+        </dialog>
+
+        <!-- Job popup: overview first, Edit switches to the form -->
+        <dialog id="job-dialog">
+            <div id="job-view">
+                <div class="overview-head">
+                    <div>
+                        <h2 id="view-title"></h2>
+                        <div class="company" id="view-company"></div>
+                    </div>
+                    <button type="button" class="close" title="Close" onclick="jobDialog.close()">&times;</button>
+                </div>
+                <div class="details">
+                    <div><div class="label">Location</div><div class="value" id="view-location"></div></div>
+                    <div><div class="label">Status</div><div class="value"><span class="badge" id="view-status"></span></div></div>
+                    <div><div class="label">Salary range</div><div class="value" id="view-salary"></div></div>
+                    <div><div class="label">Date applied</div><div class="value" id="view-date"></div></div>
+                </div>
+                <p class="section-title">About the company</p>
+                <p class="about" id="view-about"></p>
+                <div class="dialog-actions">
+                    <form method="post" id="delete-form" onsubmit="return confirm('Delete this application?');">
+                        <button type="submit" class="danger">Delete</button>
+                    </form>
+                    <button type="button" class="primary" onclick="showEdit(true)">Edit</button>
+                </div>
+            </div>
+
+            <form method="post" id="edit-form" class="form-grid" autocomplete="off" hidden>
+                <h2>Edit Job</h2>
+                <input name="job_title" placeholder="Job Title" list="job-title-list" required>
+                <input name="company_name" placeholder="Company Name" list="company-list" required>
+                <input name="location" placeholder="Location" list="location-list">
+                <div class="form-row">
+                    <input name="salary_min" type="number" min="0" placeholder="Min Salary">
+                    <input name="salary_max" type="number" min="0" placeholder="Max Salary">
+                </div>
+                <label>Date applied
+                    <input name="date_applied" type="date">
+                </label>
+                <textarea name="company_description" placeholder="About the company (optional)"></textarea>
+                <label class="check"><input type="checkbox" name="interviewed" value="1"> I had an interview</label>
+                <p class="check-hint">If this job is rejected, it counts as "rejected after interview" in Stats.</p>
+                <div class="dialog-actions">
+                    <button type="button" onclick="showEdit(false)">Cancel</button>
+                    <button type="submit" class="primary">Save</button>
+                </div>
+            </form>
+        </dialog>
+
+        <script>
+            const APPS = {{ apps | tojson }};
+            const jobDialog = document.getElementById('job-dialog');
+            const editForm = document.getElementById('edit-form');
+            const money = n => '$' + Number(n || 0).toLocaleString();
+
+            function showEdit(editing) {
+                document.getElementById('job-view').hidden = editing;
+                editForm.hidden = !editing;
+            }
+
+            // click a card -> overview popup (textContent keeps user-entered text from being run as HTML)
+            function openJob(id) {
+                const a = APPS[id];
+                document.getElementById('view-title').textContent = a.job_title;
+                document.getElementById('view-company').textContent = a.company_name;
+                document.getElementById('view-location').textContent = a.location || 'Not set';
+                document.getElementById('view-salary').textContent =
+                    a.salary_min || a.salary_max ? `${money(a.salary_min)} – ${money(a.salary_max)}` : 'Not listed';
+                document.getElementById('view-date').textContent = a.date_applied || 'Not set';
+                const badge = document.getElementById('view-status');
+                badge.textContent = a.status === 'rejected' && a.interviewed === '1' ? 'rejected after interview' : a.status;
+                badge.className = 'badge ' + a.status;
+                const about = document.getElementById('view-about');
+                about.textContent = a.company_description || 'No company overview added yet.';
+                about.classList.toggle('none', !a.company_description);
+
+                document.getElementById('delete-form').action = `/applications/${id}/delete`;
+                editForm.action = `/applications/${id}/edit`;
+                for (const field of ['job_title', 'company_name', 'location', 'salary_min', 'salary_max', 'date_applied', 'company_description']) {
+                    editForm.elements[field].value = a[field] || '';
+                }
+                editForm.elements.interviewed.checked = a.interviewed === '1';
+                showEdit(false);
+                jobDialog.showModal();
+            }
+
+            // ---------- filters and sorting ----------
+            const search = document.getElementById('filter-search');
+            const dateFilter = document.getElementById('filter-date');
+            const sortBy = document.getElementById('filter-sort');
+
+            function daysAgo(days) {
+                const d = new Date();
+                d.setDate(d.getDate() - days);
+                return d.toISOString().slice(0, 10);  // dates are stored as YYYY-MM-DD, so strings compare correctly
+            }
+
+            function matches(a) {
+                const text = search.value.trim().toLowerCase();
+                if (text && ![a.company_name, a.job_title, a.location].join(' ').toLowerCase().includes(text)) return false;
+                const range = dateFilter.value;
+                if (range) {
+                    if (!a.date_applied) return false;
+                    if (range === 'older90') return a.date_applied < daysAgo(90);
+                    if (a.date_applied < daysAgo(Number(range))) return false;
+                }
+                return true;
+            }
+
+            const sorters = {
+                newest: (a, b) => (b.date_applied || '').localeCompare(a.date_applied || ''),
+                oldest: (a, b) => (a.date_applied || '9999').localeCompare(b.date_applied || '9999'),
+                company: (a, b) => a.company_name.localeCompare(b.company_name, undefined, { sensitivity: 'base' }),
+                salary: (a, b) => Number(b.salary_max || b.salary_min || 0) - Number(a.salary_max || a.salary_min || 0),
+            };
+
+            function applyFilters() {
+                const filtering = search.value.trim() || dateFilter.value;
+                document.querySelectorAll('.column').forEach(column => {
+                    const list = column.querySelector('.cards');
+                    const cards = [...list.querySelectorAll('.job')];
+                    cards.sort((x, y) => sorters[sortBy.value](APPS[x.dataset.id], APPS[y.dataset.id]));
+                    let shown = 0;
+                    for (const card of cards) {
+                        card.hidden = !matches(APPS[card.dataset.id]);
+                        if (!card.hidden) shown++;
+                        list.insertBefore(card, list.querySelector('.empty'));  // re-append in sorted order
+                    }
+                    column.querySelector('.count').textContent = filtering ? `${shown} / ${cards.length}` : cards.length;
+                    const empty = list.querySelector('.empty');
+                    empty.hidden = shown > 0;
+                    empty.textContent = cards.length ? 'No matches' : 'Drag a job here';
+                });
+                try {
+                    localStorage.setItem('boardFilters', JSON.stringify({ search: search.value, date: dateFilter.value, sort: sortBy.value }));
+                } catch (e) { /* storage blocked: filters just won't be remembered */ }
+            }
+
+            try {
+                const saved = JSON.parse(localStorage.getItem('boardFilters') || '{}');
+                search.value = saved.search || '';
+                dateFilter.value = saved.date || '';
+                sortBy.value = saved.sort || 'newest';
+            } catch (e) { /* nothing saved */ }
+            search.addEventListener('input', applyFilters);
+            dateFilter.addEventListener('change', applyFilters);
+            sortBy.addEventListener('change', applyFilters);
+            document.getElementById('filter-clear').addEventListener('click', () => {
+                search.value = '';
+                dateFilter.value = '';
+                sortBy.value = 'newest';
+                applyFilters();
+            });
+
+            // ---------- drag and drop ----------
+            document.querySelectorAll('.job').forEach(card => {
+                card.addEventListener('click', () => openJob(card.dataset.id));
+                card.addEventListener('dragstart', e => {
+                    e.dataTransfer.setData('text/plain', card.dataset.id);
+                    card.classList.add('dragging');
+                });
+                card.addEventListener('dragend', () => card.classList.remove('dragging'));
+            });
+            document.querySelectorAll('.column').forEach(column => {
+                column.addEventListener('dragover', e => { e.preventDefault(); column.classList.add('drag-over'); });
+                column.addEventListener('dragleave', e => {
+                    if (!column.contains(e.relatedTarget)) column.classList.remove('drag-over');
+                });
+                column.addEventListener('drop', async e => {
+                    e.preventDefault();
+                    column.classList.remove('drag-over');
+                    const id = e.dataTransfer.getData('text/plain');
+                    const card = document.querySelector(`.job[data-id="${id}"]`);
+                    const status = column.dataset.status;
+                    if (!card || APPS[id].status === status) return;
+
+                    const body = new FormData();
+                    body.append('status', status);
+                    const response = await fetch(`/applications/${id}/status`, { method: 'POST', body });
+                    if (!response.ok) { location.reload(); return; }
+
+                    // move the card without reloading, so scroll position and filters stay put
+                    const a = APPS[id];
+                    a.status = status;
+                    if (status === 'interviewing' || status === 'offer') a.interviewed = '1';
+                    card.querySelector('.chip.interview').hidden = !(status === 'rejected' && a.interviewed === '1');
+                    column.querySelector('.cards').prepend(card);
+                    applyFilters();
+                });
+            });
+
+            applyFilters();
+        </script>
+
+        {% elif page == 'stats' %}
+        <div class="header"><h1>Stats</h1></div>
+
         {% if stats %}
         <div class="stats-grid">
-            <div><div class="number">{{ stats.total }}</div><div class="label">Total applications</div></div>
-            <div><div class="number">{{ stats.this_week }}</div><div class="label">Applied this week</div></div>
-            <div><div class="number">{{ stats.response_rate }}%</div><div class="label">Response rate</div></div>
-            <div><div class="number">{{ stats.offer_rate }}%</div><div class="label">Offer rate</div></div>
-            <div><div class="number">${{ "{:,}".format(stats.avg_salary_min) }} &ndash; ${{ "{:,}".format(stats.avg_salary_max) }}</div><div class="label">Average salary range</div></div>
+            <div class="stat-card">
+                <div class="label">Total applications</div>
+                <div class="number">{{ stats.total }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Applied this week</div>
+                <div class="number">{{ stats.this_week }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Response rate</div>
+                <div class="number">{{ stats.response_rate }}%</div>
+                <div class="bar"><span style="width: {{ stats.response_rate }}%"></span></div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Offer rate</div>
+                <div class="number">{{ stats.offer_rate }}%</div>
+                <div class="bar"><span style="width: {{ stats.offer_rate }}%"></span></div>
+            </div>
+            <div class="stat-card">
+                <div class="label">Average salary range</div>
+                <div class="number" style="font-size: 1.4rem">${{ "{:,}".format(stats.avg_salary_min) }} &ndash; ${{ "{:,}".format(stats.avg_salary_max) }}</div>
+            </div>
         </div>
-        {% else %}
-        <p class="unavailable">Stats service is unavailable. Everything else still works.</p>
+
+        {% if stats.total and stats.flow %}
+        <div class="stat-card chart-card">
+            <div class="label">Application flow</div>
+            <div id="flow-chart"></div>
+        </div>
+        <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+        <script>
+            // Sankey: all applications -> no response / rejected / interviewed -> still interviewing / offer / rejected
+            const flow = {{ stats.flow | tojson }};
+            const total = {{ stats.total }};
+            const label = (name, n) => `${name}  ${n} (${Math.round(100 * n / total)}%)`;
+
+            // progress in green/amber, rejections in red, waiting in gray
+            const nodes = [
+                { label: `All applications  ${total}`, color: '#4f46e5' },
+                { label: label('No response yet', flow.no_response), color: '#9ca3af' },
+                { label: label('Rejected', flow.rejected_no_interview), color: '#ef4444' },
+                { label: label('Interviewed', flow.interviewed), color: '#f59e0b' },
+                { label: label('Still interviewing', flow.still_interviewing), color: '#fbbf24' },
+                { label: label('Offer', flow.offer), color: '#10b981' },
+                { label: label('Rejected after interview', flow.rejected_after_interview), color: '#ef4444' },
+            ];
+            const flows = [[0, 1, flow.no_response], [0, 2, flow.rejected_no_interview], [0, 3, flow.interviewed],
+                           [3, 4, flow.still_interviewing], [3, 5, flow.offer], [3, 6, flow.rejected_after_interview]]
+                .filter(([, , value]) => value > 0);  // skip empty flows
+
+            Plotly.newPlot('flow-chart', [{
+                type: 'sankey',
+                valueformat: ',.0f',
+                node: {
+                    label: nodes.map(n => n.label),
+                    color: nodes.map(n => n.color),
+                    pad: 24, thickness: 14, line: { width: 0 },
+                    hovertemplate: '%{label}<extra></extra>',
+                },
+                link: {
+                    source: flows.map(f => f[0]),
+                    target: flows.map(f => f[1]),
+                    value: flows.map(f => f[2]),
+                    color: flows.map(f => nodes[f[1]].color + '55'),  // same color as the target, see-through
+                    hovertemplate: '%{value:,.0f} application(s)<extra></extra>',
+                },
+            }], {
+                height: 380,
+                margin: { l: 8, r: 8, t: 16, b: 8 },
+                font: { family: 'system-ui, -apple-system, "Segoe UI", sans-serif', size: 13, color: '#1e1b3a' },
+                paper_bgcolor: 'rgba(0,0,0,0)',
+            }, { displayModeBar: false, responsive: true });
+        </script>
         {% endif %}
-    </div>
 
-    <div class="card">
-        <h2>Add Job Application</h2>
-        <form method="post" action="/applications" class="form-grid">
-            <input name="company_name" placeholder="Company Name" required>
-            <input name="job_title" placeholder="Job Title" required>
-            <input name="company_description" placeholder="Company Description">
-            <input name="salary_min" type="number" min="0" placeholder="Minimum Salary" required>
-            <input name="salary_max" type="number" min="0" placeholder="Maximum Salary" required>
-            <input name="date_applied" type="date" required>
-            <button type="submit" class="primary">Add Application</button>
-        </form>
-    </div>
+        <p class="note">Calculated by the stats microservice.</p>
+        {% else %}
+        <div class="unavailable">The stats service is unavailable right now. The job tracker still works.</div>
+        {% endif %}
 
-    <div class="card">
-        <h2>Applications{% if selected %} &middot; <span style="text-transform: capitalize">{{ selected }}</span>{% endif %}</h2>
-        <div class="table-wrap">
-            <table>
-                <tr>
-                    <th>ID</th>
-                    <th>Company</th>
-                    <th>Job Title</th>
-                    <th>Salary Range</th>
-                    <th>Date Applied</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                </tr>
-                {% for application_id, application in apps.items() %}
-                <tr>
-                    <td>{{ application_id }}</td>
-                    <td>
-                        <strong>{{ application.company_name }}</strong>
-                        {% if application.company_description %}
-                        <div class="description">{{ application.company_description }}</div>
-                        {% endif %}
-                    </td>
-                    <td>{{ application.job_title }}</td>
-                    <td>${{ "{:,}".format(application.salary_min | int) }} &ndash; ${{ "{:,}".format(application.salary_max | int) }}</td>
-                    <td>{{ application.date_applied }}</td>
-                    <td><span class="badge {{ application.status }}">{{ application.status }}</span></td>
-                    <td>
-                        <div class="actions">
-                            <form method="post" action="/applications/{{ application_id }}/status">
-                                <select name="status">
-                                    {% for status in statuses %}
-                                    <option value="{{ status }}" {% if status == application.status %}selected{% endif %}>{{ status }}</option>
-                                    {% endfor %}
-                                </select>
-                                <button type="submit">Update</button>
-                            </form>
-                            <form method="post" action="/applications/{{ application_id }}/delete"
-                                  onsubmit="return confirm('Delete this application?');">
-                                <button type="submit" class="danger">Delete</button>
-                            </form>
-                        </div>
-                    </td>
-                </tr>
-                {% else %}
-                <tr><td colspan="7" class="empty">No applications yet. Add one above.</td></tr>
-                {% endfor %}
-            </table>
+        {% elif page == 'import' %}
+        <div class="header"><h1>Import / Export</h1></div>
+
+        {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+        {% if cleared is defined %}<div class="alert success">Deleted {{ cleared }} application{{ '' if cleared == 1 else 's' }}. Your board is empty.</div>{% endif %}
+        {% if result %}
+        <div class="alert success">
+            Imported {{ result.imported }} application{{ '' if result.imported == 1 else 's' }}.
+            {% if result.duplicates %}Skipped {{ result.duplicates }} already on your board.{% endif %}
+            {% if result.skipped %}Skipped {{ result.skipped }} row{{ '' if result.skipped == 1 else 's' }} with no company or job title.{% endif %}
+            <a href="/">Go to your board &rarr;</a>
         </div>
-    </div>
+        {% endif %}
 
-    <footer>Served by pod <strong>{{ pod }}</strong></footer>
+        {% if review %}
+        <!-- step 2: confirm or fix the guessed mapping -->
+        <form method="post" action="/import/confirm" class="panel">
+            <h2>Check the columns</h2>
+            <p class="muted">Found {{ row_count }} rows under the column names on row {{ header_index + 1 }}.
+                We matched what we could. Fix anything that's wrong, or pick "Don't import".</p>
+            <textarea name="csv_text" hidden>{{ csv_text }}</textarea>
+            <input type="hidden" name="header_index" value="{{ header_index }}">
+
+            <div class="mapping">
+                {% for field, info in fields.items() %}
+                <label>{{ info[0] }}{% if field in ('company_name', 'job_title') %} *{% endif %}
+                    <select name="{{ field }}">
+                        <option value="">Don't import</option>
+                        {% for header in headers %}
+                        <option value="{{ loop.index0 }}" {% if mapping.get(field) == loop.index0 %}selected{% endif %}>{{ header or 'Column ' ~ loop.index }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                {% endfor %}
+            </div>
+
+            {% if status_values %}
+            <h3>Match your statuses</h3>
+            <div class="mapping">
+                {% for value in status_values %}
+                <label>&ldquo;{{ value }}&rdquo; means
+                    <input type="hidden" name="status_value_{{ loop.index0 }}" value="{{ value }}">
+                    <select name="status_map_{{ loop.index0 }}">
+                        {% for choice, choice_label in status_choices %}
+                        <option value="{{ choice }}" {% if status_guesses[value] == choice %}selected{% endif %}>{{ choice_label }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                {% endfor %}
+            </div>
+            <input type="hidden" name="status_count" value="{{ status_values | length }}">
+            {% endif %}
+
+            <h3>First rows of your file</h3>
+            <div class="preview">
+                <table>
+                    <tr>{% for header in headers %}<th>{{ header or 'Column ' ~ loop.index }}</th>{% endfor %}</tr>
+                    {% for row in preview %}
+                    <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+                    {% endfor %}
+                </table>
+            </div>
+
+            <div class="dialog-actions">
+                <a class="button" href="/import">Cancel</a>
+                <button type="submit" class="primary">Import {{ row_count }} rows</button>
+            </div>
+        </form>
+
+        {% else %}
+        <!-- step 1: upload, or download everything -->
+        <div class="io-grid">
+            <div class="panel">
+                <h2>Import from a spreadsheet</h2>
+                <p class="muted">Bring in the applications you already track in Excel or Google Sheets.
+                    Your columns can be in any order with any names. You'll check how they match up before anything is saved.</p>
+                <ol class="muted steps">
+                    <li>Google Sheets: File &gt; Download &gt; Comma-separated values (.csv)</li>
+                    <li>Excel: File &gt; Save As &gt; CSV</li>
+                </ol>
+                <form method="post" action="/import" enctype="multipart/form-data" class="upload">
+                    <input type="file" name="file" accept=".csv" required>
+                    <button type="submit" class="primary">Upload</button>
+                </form>
+            </div>
+            <div class="panel">
+                <h2>Export to a spreadsheet</h2>
+                <p class="muted">Download every application as a CSV file. Open it in Excel, or in Google Sheets use File &gt; Import.
+                    The file can be imported back here later.</p>
+                <a class="button primary" href="/export">Download CSV</a>
+            </div>
+        </div>
+
+        <div class="panel danger-zone">
+            <h2>Clear all applications</h2>
+            <p class="muted">Permanently deletes every application on your board. This can't be undone, so
+                <a href="/export">download a CSV backup</a> first.</p>
+            <form method="post" action="/applications/clear" class="upload"
+                  onsubmit="return confirm('Delete every application? This cannot be undone.');">
+                <input name="confirm" placeholder="Type DELETE to confirm" pattern="DELETE" required autocomplete="off">
+                <button type="submit" class="danger">Delete everything</button>
+            </form>
+        </div>
+        {% endif %}
+        {% endif %}
+    </main>
 </div>
 </body>
 </html>

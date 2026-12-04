@@ -61,6 +61,17 @@ kubectl delete -f k8s/
 gcloud container clusters delete job-tracker-cluster --region=us-central1
 ```
 
+## Import and export
+
+The **Import / Export** tab moves applications between the tracker and a spreadsheet.
+
+- **Import:** save your Excel or Google Sheet as CSV and upload it. Spreadsheets are laid out differently for everyone, so the tracker:
+  1. finds the row with the column names, skipping any title or summary rows above it
+  2. guesses which column is the company, job title, location, status, date and salary from common column names
+  3. shows a review screen where you fix any wrong guesses and match your own status words (for example, "Ghosted" to Applied) to the tracker's
+  4. cleans the values (`$124,127.00` becomes `124127`, `9/13/2026` becomes `2026-09-13`, `Not Available` becomes blank) and skips rows that are already on the board
+- **Export:** downloads every application as a CSV that opens in Excel or Google Sheets and can be imported back without changes.
+
 ## API documentation
 
 Base URL: `http://localhost:8080` locally, or `http://<EXTERNAL-IP>` on GKE. All request and response bodies are JSON.
@@ -84,7 +95,7 @@ A missing or wrong key returns `401 {"error": "invalid or missing API key"}`.
 | GET | `/admin/usage` | Request counts per endpoint for each service | 200 | 401 |
 | GET | `/health` | Checks the Redis connection (no key needed) | 200 | 500 |
 
-**Application fields:** `company_name`, `job_title`, `salary_min`, `salary_max` (whole numbers), and `date_applied` (`YYYY-MM-DD`) are required; `company_description` is optional. `status` is one of `applied`, `interviewing`, `offer`, `rejected`.
+**Application fields:** `company_name`, `job_title`, `salary_min`, `salary_max` (whole numbers), and `date_applied` (`YYYY-MM-DD`) are required; `location` and `company_description` are optional. `status` is one of `applied`, `interviewing`, `offer`, `rejected`. When an application moves to `interviewing` or `offer`, the tracker also sets `interviewed: "1"` so the stats flow can tell a rejection after an interview from one without.
 
 ### Use cases (PowerShell)
 
@@ -95,13 +106,13 @@ $headers = @{ "X-API-Key" = "dev-api-key" }
 
 **1. Log a new application**
 ```powershell
-$body = @{ company_name = "Acme"; job_title = "Software Engineer"; salary_min = 90000; salary_max = 120000; date_applied = "2026-12-01" } | ConvertTo-Json
+$body = @{ company_name = "Acme"; job_title = "Software Engineer"; location = "Remote"; salary_min = 90000; salary_max = 120000; date_applied = "2026-12-01" } | ConvertTo-Json
 Invoke-RestMethod -Method Post -Uri "$base/api/applications" -Headers $headers -ContentType "application/json" -Body $body
 ```
 Response (201):
 ```json
 {"id": 1, "company_name": "Acme", "company_description": "", "job_title": "Software Engineer",
- "salary_min": "90000", "salary_max": "120000", "date_applied": "2026-12-01", "status": "applied"}
+ "location": "Remote", "salary_min": "90000", "salary_max": "120000", "date_applied": "2026-12-01", "status": "applied"}
 ```
 
 **2. See all applications**

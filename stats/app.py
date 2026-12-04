@@ -15,6 +15,7 @@ def count_request():
     r.hincrby('usage:stats', f'{request.method} {rule}', 1)
 
 API_KEY = os.environ.get('API_KEY', 'dev-api-key')
+STATUSES = ['applied', 'interviewing', 'offer', 'rejected']
 
 
 @app.before_request
@@ -23,22 +24,40 @@ def check_access():
         return {'error': 'invalid or missing API key'}, 401
 
 def load_applications():
+    # a pipeline sends all the reads to Redis in one round trip instead of one per application
     last_id = int(r.get('next_id') or 0)
-    applications = []
+    pipe = r.pipeline()
     for application_id in range(1, last_id + 1):
-        application = r.hgetall(f'application:{application_id}')
-        if application:
-            applications.append(application)
-    return applications
+        pipe.hgetall(f'application:{application_id}')
+    return [application for application in pipe.execute() if application]
+
+
+def average(values):
+    # only count salaries that were filled in, so "Not Available" doesn't drag the average toward 0
+    numbers = [int(value) for value in values if str(value).isdigit()]
+    return round(sum(numbers) / len(numbers)) if numbers else 0
 
 
 @app.route('/stats')
 def stats():
     applications = load_applications()
     total = len(applications)
+    # how many applications are in each status, used for the flow chart on the Stats page
+    by_status = {status: sum(1 for a in applications if a.get('status') == status) for status in STATUSES}
+
+    # where each application ended up, for the Sankey flow chart; the tracker sets "interviewed" when a job reaches interviewing
+    rejected_after_interview = sum(1 for a in applications if a.get('status') == 'rejected' and a.get('interviewed') == '1')
+    flow = {
+        'no_response': by_status['applied'],
+        'rejected_no_interview': by_status['rejected'] - rejected_after_interview,
+        'interviewed': by_status['interviewing'] + by_status['offer'] + rejected_after_interview,
+        'still_interviewing': by_status['interviewing'],
+        'offer': by_status['offer'],
+        'rejected_after_interview': rejected_after_interview,
+    }
     if total == 0:
         return {'total': 0, 'this_week': 0, 'response_rate': 0, 'offer_rate': 0,
-                'avg_salary_min': 0, 'avg_salary_max': 0}
+                'avg_salary_min': 0, 'avg_salary_max': 0, 'by_status': by_status, 'flow': flow}
 
     week_ago = date.today() - timedelta(days=7)
     this_week = 0
@@ -58,8 +77,10 @@ def stats():
         'this_week': this_week,
         'response_rate': round(100 * responded / total),
         'offer_rate': round(100 * offers / total),
-        'avg_salary_min': round(sum(int(a.get('salary_min') or 0) for a in applications) / total),
-        'avg_salary_max': round(sum(int(a.get('salary_max') or 0) for a in applications) / total),
+        'avg_salary_min': average(a.get('salary_min') for a in applications),
+        'avg_salary_max': average(a.get('salary_max') for a in applications),
+        'by_status': by_status,
+        'flow': flow,
     }
 
 

@@ -41,17 +41,16 @@
             flex-direction: column;
             gap: 6px;
         }
-        .brand { font-weight: 800; font-size: 1.15rem; padding: 0 10px 18px; }
+        .brand { font-weight: 700; font-size: 1.1rem; padding: 0 10px 18px; }
         .tab {
             display: block;
             color: #c7c9e0;
             text-decoration: none;
-            padding: 10px 12px;
-            border-radius: 8px;
-            font-weight: 600;
+            padding: 9px 12px;
+            border-left: 3px solid transparent;
         }
-        .tab:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
-        .tab.active { background: var(--accent); color: #fff; }
+        .tab:hover { color: #fff; }
+        .tab.active { border-left-color: #fff; color: #fff; font-weight: 600; background: rgba(255, 255, 255, 0.06); }
         .pod { margin-top: auto; padding: 0 10px; font-size: 0.75rem; color: #9a9cb8; word-break: break-all; }
 
         main { flex: 1; min-width: 0; padding: 26px; }
@@ -72,8 +71,7 @@
         }
         .column {
             background: var(--panel);
-            border-radius: 12px;
-            border-top: 4px solid var(--muted);
+            border-top: 3px solid var(--muted);
             padding: 12px 6px 6px 12px;
             min-height: 320px;
             display: flex;
@@ -94,34 +92,23 @@
         .column.rejected { border-top-color: var(--rejected); }
         .column.drag-over { background: var(--accent-soft); outline: 2px dashed var(--accent); }
         .column-title { font-size: 1rem; font-weight: 700; text-transform: capitalize; margin: 2px 0 12px; }
-        .column-title .count {
-            background: var(--card);
-            color: var(--muted);
-            font-size: 0.8rem;
-            padding: 1px 8px;
-            border-radius: 999px;
-            margin-left: 4px;
-        }
+        .column-title .count { color: var(--muted); font-weight: 400; font-size: 0.9rem; margin-left: 6px; }
 
         .job {
             background: var(--card);
             border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 12px;
-            margin-bottom: 10px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
             cursor: pointer;
-            box-shadow: 0 1px 3px rgba(30, 27, 58, 0.06);
         }
-        .job:hover { box-shadow: 0 4px 12px rgba(30, 27, 58, 0.12); border-color: var(--accent); }
+        .job:hover { border-color: var(--text); }
         .job.dragging { opacity: 0.5; }
-        .job-title { font-weight: 700; }
+        .job-title { font-weight: 600; }
         .company { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
-        .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-        .chip { font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 6px; }
-        .chip.location { background: #f1f2f6; color: var(--text); }
-        .chip.salary { background: var(--accent-soft); color: var(--accent); }
-        .chip.date { background: #fef3e2; color: #92400e; }
-        .chip.interview { background: #fee2e2; color: #991b1b; }
+        /* location · salary · date as one plain line of text */
+        .chips { display: flex; flex-wrap: wrap; margin-top: 6px; font-size: 0.8rem; color: var(--muted); }
+        .chip:not([hidden]) ~ .chip::before { content: "·"; margin: 0 6px; }
+        .chip.interview { color: var(--rejected); font-weight: 600; }
         .form-grid label.check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--text); font-weight: 500; }
         .form-grid label.check input { width: auto; }
         .check-hint { color: var(--muted); font-size: 0.8rem; margin: -6px 0 0 26px; }
@@ -130,8 +117,8 @@
         input, textarea, button {
             font: inherit;
             padding: 8px 10px;
-            border: 1px solid var(--border);
-            border-radius: 8px;
+            border: 1px solid #c9ccd8;
+            border-radius: 2px;
             background: var(--card);
             color: var(--text);
         }
@@ -142,13 +129,12 @@
 
         /* popups */
         dialog {
-            border: none;
+            border: 1px solid var(--text);
             outline: none;
-            border-radius: 14px;
-            padding: 28px;
+            border-radius: 0;
+            padding: 24px;
             width: 480px;
             max-width: calc(100vw - 32px);
-            box-shadow: 0 20px 50px rgba(30, 27, 58, 0.25);
         }
         dialog::backdrop { background: rgba(30, 27, 58, 0.4); }
         dialog h2 { margin: 0 0 18px; font-size: 1.25rem; }
@@ -169,37 +155,29 @@
         .section-title { color: var(--muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; margin: 0 0 6px; }
         .about { margin: 0 0 20px; line-height: 1.5; white-space: pre-wrap; }
         .about.none { color: var(--muted); font-style: italic; }
-        .badge {
-            display: inline-block;
-            padding: 2px 10px;
-            border-radius: 999px;
-            font-size: 0.85rem;
-            text-transform: capitalize;
-            color: #fff;
-        }
-        .badge.applied { background: var(--applied); }
-        .badge.interviewing { background: var(--interviewing); }
-        .badge.offer { background: var(--offer); }
-        .badge.rejected { background: var(--rejected); }
+        /* status as plain colored text */
+        .badge { text-transform: capitalize; }
+        .badge.applied { color: var(--applied); }
+        .badge.interviewing { color: #b45309; }
+        .badge.offer { color: #047857; }
+        .badge.rejected { color: var(--rejected); }
 
         /* stats page */
         .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
         .stat-card {
             background: var(--card);
             border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 20px;
+            padding: 18px;
         }
         .stat-card .label { color: var(--muted); font-size: 0.9rem; }
-        .stat-card .number { font-size: 2rem; font-weight: 800; margin-top: 6px; }
-        .bar { height: 8px; background: var(--panel); border-radius: 999px; margin-top: 12px; overflow: hidden; }
+        .stat-card .number { font-size: 1.9rem; font-weight: 700; margin-top: 6px; }
+        .bar { height: 6px; background: var(--panel); margin-top: 12px; overflow: hidden; }
         .bar span { display: block; height: 100%; background: var(--accent); }
         .chart-card { margin-top: 16px; }
         .note { color: var(--muted); font-size: 0.85rem; margin-top: 18px; }
         .unavailable {
             background: var(--card);
             border: 1px solid var(--border);
-            border-radius: 12px;
             padding: 24px;
             color: var(--muted);
         }
@@ -208,8 +186,8 @@
         select {
             font: inherit;
             padding: 8px 10px;
-            border: 1px solid var(--border);
-            border-radius: 8px;
+            border: 1px solid #c9ccd8;
+            border-radius: 2px;
             background: var(--card);
             color: var(--text);
             width: 100%;
@@ -219,8 +197,8 @@
             text-decoration: none;
             font-weight: 600;
             padding: 8px 14px;
-            border: 1px solid var(--border);
-            border-radius: 8px;
+            border: 1px solid #c9ccd8;
+            border-radius: 2px;
             color: var(--text);
             background: var(--card);
         }
@@ -229,7 +207,6 @@
         .panel {
             background: var(--card);
             border: 1px solid var(--border);
-            border-radius: 12px;
             padding: 22px;
         }
         .panel h2 { margin: 0 0 8px; font-size: 1.15rem; }
@@ -239,15 +216,15 @@
         .upload { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
         .mapping { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
         .mapping label { display: grid; gap: 4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
-        .preview { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 18px; }
+        .preview { overflow-x: auto; border: 1px solid var(--border); margin-bottom: 18px; }
         .preview table { border-collapse: collapse; font-size: 0.8rem; white-space: nowrap; }
         .preview th, .preview td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: left; }
         .preview th { background: var(--panel); }
         .danger-zone { margin-top: 16px; border-color: #fecaca; }
         .danger-zone a { color: var(--accent); }
-        .alert { border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
+        .alert { padding: 10px 14px; margin-bottom: 16px; border-left: 3px solid; }
         .alert.error { background: #fef2f2; color: #991b1b; }
-        .alert.success { background: #ecfdf5; color: #065f46; }
+        .alert.success { background: #f0fdf4; color: #065f46; }
         .alert a { color: inherit; font-weight: 700; }
 
         @media (max-width: 760px) {
@@ -584,26 +561,48 @@
             const total = {{ stats.total }};
             const label = (name, n) => `${name}  ${n} (${Math.round(100 * n / total)}%)`;
 
+            // Boxes are placed by hand so bands never cross:
+            //   middle column (top to bottom): Interviewed, Rejected, No response yet
+            //   right column: only the interview outcomes, lined up beside Interviewed
             // progress in green/amber, rejections in red, waiting in gray
-            const nodes = [
-                { label: `All applications  ${total}`, color: '#4f46e5' },
-                { label: label('No response yet', flow.no_response), color: '#9ca3af' },
-                { label: label('Rejected', flow.rejected_no_interview), color: '#ef4444' },
-                { label: label('Interviewed', flow.interviewed), color: '#f59e0b' },
-                { label: label('Still interviewing', flow.still_interviewing), color: '#fbbf24' },
-                { label: label('Offer', flow.offer), color: '#10b981' },
-                { label: label('Rejected after interview', flow.rejected_after_interview), color: '#ef4444' },
-            ];
-            const flows = [[0, 1, flow.no_response], [0, 2, flow.rejected_no_interview], [0, 3, flow.interviewed],
-                           [3, 4, flow.still_interviewing], [3, 5, flow.offer], [3, 6, flow.rejected_after_interview]]
-                .filter(([, , value]) => value > 0);  // skip empty flows
+            const nodes = [{ id: 'all', label: `All applications  ${total}`, color: '#4f46e5', x: 0.001, y: 0.5 }];
+
+            const middle = [
+                { id: 'interviewed', name: 'Interviewed', value: flow.interviewed, color: '#f59e0b' },
+                { id: 'rejected', name: 'Rejected', value: flow.rejected_no_interview, color: '#ef4444' },
+                { id: 'no_response', name: 'No response yet', value: flow.no_response, color: '#9ca3af' },
+            ].filter(n => n.value > 0);
+            const gap = 0.06;
+            const share = 0.92 - gap * (middle.length - 1);  // part of the height the boxes themselves use
+            let nextY = 0.04;  // (not "top": that name is taken by the browser's window.top)
+            for (const n of middle) {
+                const height = share * n.value / total;
+                nodes.push({ id: n.id, label: label(n.name, n.value), color: n.color, x: 0.45, y: nextY + height / 2 });
+                nextY += height + gap;
+            }
+
+            const outcomes = [
+                { id: 'offer', name: 'Offer', value: flow.offer, color: '#10b981' },
+                { id: 'still', name: 'Still interviewing', value: flow.still_interviewing, color: '#fbbf24' },
+                { id: 'rejected_after', name: 'Rejected after interview', value: flow.rejected_after_interview, color: '#ef4444' },
+            ].filter(n => n.value > 0);
+            outcomes.forEach((n, i) => {
+                nodes.push({ id: n.id, label: label(n.name, n.value), color: n.color, x: 0.999, y: 0.04 + i * 0.09 });
+            });
+
+            const index = id => nodes.findIndex(n => n.id === id);
+            const flows = [...middle.map(n => ['all', n.id, n.value]), ...outcomes.map(n => ['interviewed', n.id, n.value])]
+                .map(([from, to, value]) => [index(from), index(to), value]);
 
             Plotly.newPlot('flow-chart', [{
                 type: 'sankey',
+                arrangement: 'snap',
                 valueformat: ',.0f',
                 node: {
                     label: nodes.map(n => n.label),
                     color: nodes.map(n => n.color),
+                    x: nodes.map(n => n.x),
+                    y: nodes.map(n => n.y),
                     pad: 24, thickness: 14, line: { width: 0 },
                     hovertemplate: '%{label}<extra></extra>',
                 },

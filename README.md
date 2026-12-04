@@ -1,5 +1,20 @@
 # job-tracker
-Job application tracker built as a microservices app: a Flask web app and REST API for logging applications and updating their status, a stats service that analyzes your job search, and Redis for storage. Each service is containerized with Docker, pushed to Google Artifact Registry, and deployed to Google Kubernetes Engine (GKE). The API is protected with API keys, and every endpoint's usage is counted and reported through an admin endpoint. Built for the CSC5201 Microservices final project.
+Job application tracker built as a microservices app for the CSC5201 Microservices final project.
+
+## Features
+
+- **Board:** applications sit in Applied, Interviewing, Offer, and Rejected columns. Drag a card to change its status. Each column scrolls on its own.
+- **Job details:** click a card to see the company overview, location, salary range, and date applied, and to edit or delete it.
+- **Filters:** search by company, title, or location, filter by when you applied, and sort by date, company, or salary.
+- **Suggestions:** the Add Job form suggests companies, job titles, and locations you've already entered.
+- **Stats page:** totals, response rate, offer rate, average salary, and a Sankey chart showing how applications flow from applied to interviewing to offers and rejections. It also separates rejections before an interview from rejections after one.
+- **Import and export:** bring in an existing Excel or Google Sheets tracker as CSV, whatever its layout, or download everything as a CSV.
+- **REST API:** create, read, update, and delete applications as JSON, protected with an API key.
+- **Usage statistics:** every endpoint's request count is recorded and reported through an admin endpoint protected with a separate admin key.
+
+## How it's built
+
+Three services: a Flask **tracker** (web UI, REST API, admin endpoint), a Flask **stats** service that analyzes the job search, and **Redis** for storage. The tracker talks to the stats service over REST. Each service runs in its own Docker container. The images are pushed to Google Artifact Registry and deployed to Google Kubernetes Engine (GKE) with Deployments, Services, a public load balancer, and a Kubernetes Secret for the API keys. The tracker keeps no data of its own, so it can be scaled to more pods with one command.
 
 ## Architecture
 
@@ -11,11 +26,11 @@ browser / API client -> tracker (LoadBalancer :80) -> stats (ClusterIP :5000)
 
 | Service | Job | Exposed |
 |---|---|---|
-| `tracker` | Web UI, REST API for applications, admin usage endpoint | Public (LoadBalancer) |
-| `stats` | Computes totals, response rate, offer rate, average salary | Internal (ClusterIP) |
+| `tracker` | Web UI, REST API, CSV import/export, admin usage endpoint | Public (LoadBalancer) |
+| `stats` | Computes totals, response rate, offer rate, average salary, and the application flow | Internal (ClusterIP) |
 | `redis` | Stores each application as a hash, a `next_id` counter, and usage counters | Internal (ClusterIP) |
 
-The tracker calls the stats service over REST. If the stats service is down, the tracker still works and only hides the stats panel.
+The tracker calls the stats service over REST. If the stats service is down, the board still works and only the Stats page shows a message.
 
 ## Installation
 
@@ -160,4 +175,38 @@ python loadtest.py http://<EXTERNAL-IP>/api/applications --api-key <your-api-key
 Each tracker pod runs one gunicorn worker and requests a quarter of a CPU, so one pod saturates quickly under load. With more replicas the load balancer spreads requests across pods, and latency at high concurrency should drop.
 
 ### Results
-_Add the output of both runs here._
+
+Run against `GET /api/applications` on GKE Autopilot (each tracker pod: 1 gunicorn worker, 250m CPU, 512Mi), 300 requests per concurrency level, from one client machine.
+
+**1 tracker pod**
+```
+ users  requests  errors   avg ms   p95 ms   max ms   req/s
+     1       300       0    171.1    243.9   7726.3     5.8
+    10       300       0    624.9   1099.2   1250.6    15.8
+    25       300       0   1391.0   1871.6   2852.4    17.3
+    50       300       0   2627.7   3513.4   3539.7    17.1
+```
+
+**3 tracker pods** (`kubectl scale deployment tracker --replicas=3`)
+```
+ users  requests  errors   avg ms   p95 ms   max ms   req/s
+     1       300       0    145.2    182.2    411.0     6.9
+    10       300       0    244.4    430.2    549.9    40.1
+    25       300       0    510.5    847.7   1144.1    46.8
+    50       300       0    975.6   1521.4   1639.1    45.1
+```
+
+| Concurrent users | Throughput, 1 → 3 pods | Avg latency, 1 → 3 pods | p95 latency, 1 → 3 pods |
+|---|---|---|---|
+| 1 | 5.8 → 6.9 req/s | 171 → 145 ms | 244 → 182 ms |
+| 10 | 15.8 → 40.1 req/s (2.5x) | 625 → 244 ms | 1,099 → 430 ms |
+| 25 | 17.3 → 46.8 req/s (2.7x) | 1,391 → 511 ms | 1,872 → 848 ms |
+| 50 | 17.1 → 45.1 req/s (2.6x) | 2,628 → 976 ms (63% lower) | 3,513 → 1,521 ms (57% lower) |
+
+**What it shows:**
+- **With one pod, throughput stops at about 17 requests per second.** From 25 to 50 users, latency keeps climbing and throughput stays flat, because extra requests wait in line for the single worker.
+- **With three pods, the load balancer spreads requests across them.** Throughput rises about 2.6x, close to the 3x you'd expect if scaling were perfect, and latency at 50 users drops by about 60%.
+- **Scaling didn't take any code changes,** only one `kubectl scale` command, because the tracker keeps no data of its own (everything is in Redis).
+- **Three pods still stop at about 45–47 requests per second.** More pods should push that higher until the single Redis or the client machine becomes the bottleneck.
+- **At 1 user, the two runs are close,** because a single user never fills even one pod.
+- The 7.7 s max in the first 1-pod run is a one-off from the first request warming up the connection.
